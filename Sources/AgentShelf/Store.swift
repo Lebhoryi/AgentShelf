@@ -45,7 +45,17 @@ enum Panel: Identifiable {
 
 @MainActor
 final class Store: ObservableObject {
-    @Published private(set) var library: Library
+    private var modelIndices: [UUID: Int] = [:]
+    @Published private(set) var library: Library {
+        didSet {
+            if oldValue.models != library.models { indexModels() }
+        }
+    }
+
+    private func indexModels() {
+        modelIndices = Dictionary(uniqueKeysWithValues: library.models.indices.map { (library.models[$0].id, $0) })
+    }
+
     @Published var desktopApps: [DesktopApp] = []
     @Published var destination: Destination
     @Published var panel: Panel?
@@ -85,6 +95,7 @@ final class Store: ObservableObject {
         destination = .device(loaded.computers[0].id)
         self.warning = failure
         readFailed = failure != nil
+        indexModels()
     }
     var current: Computer? {
         guard case .device(let id) = destination else { return nil }
@@ -97,7 +108,10 @@ final class Store: ObservableObject {
         if let local = library.computers.first { scan(local) }
     }
     var activeOperationCount: Int { tasks.keys.filter { busy[$0] != nil }.count }
-    func model(for agent: Agent) -> ModelEntry? { library.models.first { $0.id == agent.modelID } }
+    func model(for agent: Agent) -> ModelEntry? {
+        guard let id = agent.modelID, let index = modelIndices[id] else { return nil }
+        return library.models[index]
+    }
     func state(_ agent: Agent) -> AgentState { results[agent.id] ?? .unknown }
     /// Keep an installed row in place during refresh. Never expose a preset
     /// until its command is found, even briefly during the initial probe.

@@ -113,16 +113,17 @@ struct Library: Codable, Equatable {
     }
 
     func check() throws {
+        let modelIDs = Set(models.map(\.id))
         guard computers.filter(\.local).count == 1, computers.first?.local == true,
               Set(computers.map(\.id)).count == computers.count,
-              Set(models.map(\.id)).count == models.count else { throw InputError("设备或模型数据异常。") }
+              modelIDs.count == models.count else { throw InputError("设备或模型数据异常。") }
         var ids = Set<UUID>()
         for host in computers {
             try host.validate()
             for agent in host.agents {
                 try agent.validate()
                 guard ids.insert(agent.id).inserted else { throw InputError("Agent 标识重复。") }
-                if let id = agent.modelID, !models.contains(where: { $0.id == id }) {
+                if let id = agent.modelID, !modelIDs.contains(id) {
                     throw InputError("请重新选择模型。")
                 }
             }
